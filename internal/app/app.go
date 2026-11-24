@@ -79,6 +79,7 @@ type App struct {
 	consumer *collections.Consumer
 	notices  *notices.Service
 	jobs     *jobs.Runner
+	market   *market.Service
 }
 
 // New constructs the application.
@@ -230,7 +231,8 @@ func New(ctx context.Context) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("object storage: %w", err)
 	}
-	marketSvc := market.NewService(orm, box, log, mediaStore)
+	// Enquiries' people become the tenant's leads in MarketFlow (it owns leads).
+	marketSvc := market.NewService(orm, box, log, mediaStore).WithLeads(crmClient)
 
 	consumer := collections.NewConsumer(orm, collSvc, salesSvc.SyncProgress, loc, log)
 	consumer.OnApplied = reportSvc.Invalidate
@@ -289,7 +291,7 @@ func New(ctx context.Context) (*App, error) {
 	runner := jobs.New(jobs.Deps{Client: orm, SQL: sqlDB, Loc: loc, Accounts: accSvc, Billing: billSvc, Imports: importSvc, Sales: salesSvc, Works: worksSvc, Gate: gateSvc, Privacy: privacySvc, Notices: noticeSvc, Settings: settingsSvc, Reminders: remindSvc, Collections: collSvc, Register: regSvc, Log: log})
 
 	return &App{cfg: cfg, log: log, pool: pool, cache: rdb, nc: nc, orm: orm, roOrm: roOrm, outbox: outbox,
-		consumer: consumer, notices: noticeSvc, jobs: runner,
+		consumer: consumer, notices: noticeSvc, jobs: runner, market: marketSvc,
 		server: &http.Server{Addr: fmt.Sprintf("%s:%d", cfg.HTTP.Host, cfg.HTTP.Port), Handler: mux,
 			ReadTimeout: cfg.HTTP.ReadTimeout, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: cfg.HTTP.WriteTimeout,
 			IdleTimeout: cfg.HTTP.IdleTimeout}}, nil
@@ -304,6 +306,10 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}
 	a.jobs.Start(ctx)
+	if a.market != nil {
+		// Retries enquiries whose lead did not reach MarketFlow.
+		go a.market.RunEnquiryLeadSync(ctx)
+	}
 	errCh := make(chan error, 1)
 	go func() {
 		a.log.Info("maskani-api listening", zap.String("addr", a.server.Addr))

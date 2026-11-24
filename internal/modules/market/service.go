@@ -30,6 +30,8 @@ type Service struct {
 	box    *secure.Box
 	log    *zap.Logger
 	media  *objectstore.Store
+	// leads is MarketFlow's lead API; enquiries' people become the tenant's leads there.
+	leads LeadSink
 }
 
 // NewService creates the market service. media turns photo keys into public links the public
@@ -255,7 +257,14 @@ func (s *Service) Enquire(ctx context.Context, ip string, in EnquiryInput) error
 	if in.UnitID != nil {
 		c.SetUnitID(*in.UnitID)
 	}
-	return c.Exec(tctx)
+	e, err := c.Save(tctx)
+	if err != nil {
+		return err
+	}
+	// The person becomes (or stays) the tenant's lead in MarketFlow, which owns leads; the enquiry
+	// keeps only the lead id. A failure is retried by SyncEnquiryLeads.
+	s.captureLead(tctx, e, phone, p.Name)
+	return nil
 }
 
 // EnquiryView decrypts the phone for staff.
