@@ -61,6 +61,7 @@ import (
 	"github.com/bengobox/maskani-api/internal/platform/database"
 	"github.com/bengobox/maskani-api/internal/platform/events"
 	"github.com/bengobox/maskani-api/internal/platform/realtime"
+	"github.com/bengobox/maskani-api/internal/rolesync"
 	"github.com/bengobox/maskani-api/internal/shared/logger"
 	"github.com/bengobox/maskani-api/internal/shared/secure"
 )
@@ -80,6 +81,26 @@ type App struct {
 	notices  *notices.Service
 	jobs     *jobs.Runner
 	market   *market.Service
+	// roleSync pushes the Maskani role catalogue to auth-api in the background at start.
+	roleSync *rolesync.Syncer
+}
+
+// zapRoleSyncLog adapts the role sync's log lines to zap.
+func zapRoleSyncLog(log *zap.Logger) func(level, msg string, fields map[string]any) {
+	return func(level, msg string, fields map[string]any) {
+		zf := make([]zap.Field, 0, len(fields))
+		for k, v := range fields {
+			zf = append(zf, zap.Any(k, v))
+		}
+		switch level {
+		case "error":
+			log.Error(msg, zf...)
+		case "warn":
+			log.Warn(msg, zf...)
+		default:
+			log.Info(msg, zf...)
+		}
+	}
 }
 
 // New constructs the application.
@@ -292,6 +313,9 @@ func New(ctx context.Context) (*App, error) {
 
 	return &App{cfg: cfg, log: log, pool: pool, cache: rdb, nc: nc, orm: orm, roOrm: roOrm, outbox: outbox,
 		consumer: consumer, notices: noticeSvc, jobs: runner, market: marketSvc,
+		roleSync: rolesync.New(rolesync.Config{AuthURL: cfg.Auth.APIURL, APIKey: cfg.Auth.APIKey,
+			Service: "maskani", Log: zapRoleSyncLog(log.Named("rolesync"))},
+			func(context.Context) ([]rolesync.Role, error) { return rbac.SSOCatalogue(), nil }),
 		server: &http.Server{Addr: fmt.Sprintf("%s:%d", cfg.HTTP.Host, cfg.HTTP.Port), Handler: mux,
 			ReadTimeout: cfg.HTTP.ReadTimeout, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: cfg.HTTP.WriteTimeout,
 			IdleTimeout: cfg.HTTP.IdleTimeout}}, nil
@@ -299,6 +323,8 @@ func New(ctx context.Context) (*App, error) {
 
 // Run serves until ctx ends.
 func (a *App) Run(ctx context.Context) error {
+	// Push the Maskani role catalogue to auth-api in the background (bounded retries, never blocks).
+	a.roleSync.Start(ctx)
 	if a.nc != nil {
 		if js, err := a.nc.JetStream(); err == nil {
 			a.consumer.Start(js)

@@ -201,8 +201,10 @@ var CatalogueManagePerms = map[string][]string{
 func MapSSORole(role string, propertyTenant bool) string {
 	switch role {
 	// In auth-api "owner" is the business owner, an admin-level role.
-	case "superuser", "super_admin", "admin", "owner", "tenant_admin", "administrator", "director":
+	case "superuser", "super_admin", "admin", "owner", "tenant_admin", "administrator", "director", "maskani_admin":
 		return RoleTenantAdmin
+	case "maskani_viewer":
+		return RoleViewer
 	case "property_manager", "estate_manager", "maskani_manager":
 		return RolePropertyManager
 	case "estate_accountant", "property_accountant", "maskani_finance":

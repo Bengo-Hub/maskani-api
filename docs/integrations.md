@@ -39,13 +39,28 @@ phone, email and address. The provider footer is on unless the tenant's settings
 | Owner, occupant, vendor supervisor sign-in | `POST /api/v1/auth/phone/otp/request` then `/verify` with `{tenant_slug, phone, client_id}`; returns the standard token pair. The code goes by email when the member has one, else WhatsApp; `channel: "whatsapp"` forces WhatsApp. Works only for parties already invited (`POST /parties/{id}/invite`) |
 | Create or link a customer user | `POST /api/v1/s2s/tenants/{tenant_id}/members` with phone, name, role; returns the real user ID stored on `parties.auth_user_id` |
 | Property as branch | Properties are auth-api outlets: `POST /api/v1/tenants/{slug}/outlets` on create; local projection kept by `auth.outlet.created/updated/archived` |
-| Roles | Push the maskani role catalogue to `POST /api/v1/s2s/roles/sync` (idempotent) |
+| Roles | Push the maskani role catalogue to `POST /api/v1/s2s/roles/sync` (idempotent); see "Role sync to the SSO" below |
 | Tenant lookup | `GET /api/v1/tenants/by-slug/{slug}`, `/by-id/{id}` through the tenant syncer |
 | Events consumed | `auth.tenant.created`, `auth.outlet.*`, `auth.user.*`, `auth.apikey.changed` (broadcast) |
 
 Phone OTP rules: codes hashed, 5 minute expiry, rate limited per phone and per IP, delivered on
 WhatsApp through notifications-api (`auth_otp` template). Built in auth-api dd2080c. Only a phone already linked to a tenant member can
 request a code, so the endpoint cannot be used to enumerate or create accounts.
+
+### Role sync to the SSO (2026-12-03)
+
+- At every start, in the background, `internal/rolesync` pushes the seeded roles to auth-api
+  (`AUTH_API_URL`, `X-API-Key: INTERNAL_SERVICE_KEY`) as one complete catalogue, scope `maskani`,
+  with each role's permission codes. Failures retry with exponential backoff and jitter (6 attempts,
+  15 s per call, delays capped at 2 minutes), then give up with an error log; startup never waits.
+- Codes in auth are the `maskani_*` aliases `rbac.MapSSORole` maps back: `maskani_admin`,
+  `maskani_manager`, `maskani_finance`, `maskani_sales`, `maskani_caretaker`, `maskani_security`,
+  `maskani_viewer`, and the customer roles `maskani_owner`, `maskani_occupant`, `maskani_vendor`,
+  `maskani_guard` (flagged `customer`).
+- An estate's custom roles and customised copies stay in Maskani: auth role codes are global. The
+  seeded roles change only with a deploy, so the startup push keeps auth current.
+- `GET /roles/unused` (users.manage) is a read-only clean-up report of the estate's own roles that
+  nobody holds. Seeded roles are never listed and nothing is deleted.
 
 ## treasury-api
 

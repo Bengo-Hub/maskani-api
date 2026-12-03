@@ -61,6 +61,17 @@ func (h *H) ListRoles(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"data": rows})
 }
 
+// ListUnusedRoles is GET /roles/unused: a read-only clean-up report of the estate's own roles that
+// nobody holds (rbac.Service.UnusedRoles). Seeded roles are never listed; nothing is deleted.
+func (h *H) ListUnusedRoles(w http.ResponseWriter, r *http.Request) {
+	rows, err := h.RBAC.UnusedRoles(r.Context(), access(r).TenantID)
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"data": rows})
+}
+
 // ListPermissions is GET /permissions: the permission catalogue for the matrix.
 func (h *H) ListPermissions(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.RBAC.Permissions(r.Context())

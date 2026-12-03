@@ -309,6 +309,7 @@ func mount(r chi.Router, d Deps) {
 	r.Put("/catalogues/{kind}/{code}", h.UpsertCatalogue)
 	r.With(perm(rbac.PermUsersView)).Get("/users", h.ListUsers)
 	r.With(perm(rbac.PermUsersView)).Get("/roles", h.ListRoles)
+	r.With(perm(rbac.PermUsersManage)).Get("/roles/unused", h.ListUnusedRoles)
 	r.With(perm(rbac.PermUsersView)).Get("/permissions", h.ListPermissions)
 	r.With(perm(rbac.PermUsersManage)).Post("/roles", h.CreateRole)
 	r.With(perm(rbac.PermUsersManage)).Post("/roles/customize", h.CustomizeRole)
