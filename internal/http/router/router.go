@@ -521,6 +521,12 @@ func mount(r chi.Router, d Deps) {
 	r.With(perm(rbac.PermReportsView), perm(rbac.PermReportsExport), export).Get("/reports/{id}/export", h.ReportExport)
 	r.With(perm(rbac.PermReportsView), perm(rbac.PermReportsExport), export).Get("/reports/insights/export", h.PerformanceExport)
 	r.Get("/reports/role-summary", h.RoleSummary) // any staff; panels filtered by role on screen
+	// Year in Review: free on every plan, for the people who see the dashboard.
+	if h.Recap != nil {
+		r.With(perm(rbac.PermReportsView)).Get("/recap", h.GetRecap)
+		r.With(perm(rbac.PermReportsView)).Get("/recap/launcher", h.GetRecapLauncher)
+		r.With(perm(rbac.PermReportsView)).Post("/recap/refresh", h.RefreshRecap)
+	}
 
 	// Portal: scoped by the caller's own unit links.
 	r.Route("/me", func(m chi.Router) {

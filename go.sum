@@ -8,6 +8,8 @@ github.com/Bengo-Hub/cache v0.5.9 h1:pcqFxQK/gm3flEx+sZ8OlmtSWgRjAtWJxuEyLVwz8Zg
 github.com/Bengo-Hub/cache v0.5.9/go.mod h1:E84NxTCaQD5/Z+9aFlFrg02E+EQaAfYP4UmzxRHgp2A=
 github.com/Bengo-Hub/httpware v0.22.0 h1:O5LjMJHeGZeHFuWbQ/a/pTRz9Ltl7iaDiR7MUPNKr2o=
 github.com/Bengo-Hub/httpware v0.22.0/go.mod h1:DVl7z6zy4Zy0HZgDabwexmHrQSya1yFssci2Y40lYcI=
+github.com/Bengo-Hub/httpware v0.28.1 h1:H7yTbSyvDV2hSI+1ggszVTc+bVlQYl3nimyx38rOwVw=
+github.com/Bengo-Hub/httpware v0.28.1/go.mod h1:r2DF8OhzHmKSZpnoKVPGxZtjNAWgXBl5SxUqx+xRLtc=
 github.com/Bengo-Hub/pagination v0.4.0 h1:l2QxsUSrdqDTekHOhifJUfZqp5FHAD20Y1Zmzii7JQQ=
 github.com/Bengo-Hub/pagination v0.4.0/go.mod h1:qXxXpX45Shf6qplVtxqEeOMeKiSr/W4nT4nMLQqF4/g=
 github.com/Bengo-Hub/reports v0.1.1 h1:luDiP4fuhEhl9pvMYde8TyYZd6PSa8zbtutjgG5CEIs=

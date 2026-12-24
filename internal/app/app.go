@@ -58,6 +58,7 @@ import (
 	"github.com/bengobox/maskani-api/internal/modules/treasury"
 	"github.com/bengobox/maskani-api/internal/modules/utilities"
 	"github.com/bengobox/maskani-api/internal/modules/works"
+	"github.com/bengobox/maskani-api/internal/modules/yearrecap"
 	"github.com/bengobox/maskani-api/internal/platform/database"
 	"github.com/bengobox/maskani-api/internal/platform/events"
 	"github.com/bengobox/maskani-api/internal/platform/realtime"
@@ -299,6 +300,8 @@ func New(ctx context.Context) (*App, error) {
 		Reports: reportSvc, Portal: portalSvc, Privacy: privacySvc, Market: marketSvc, Imports: importSvc, Docs: docSvc, Sequences: seq, Reminders: remindSvc, PortalURL: strings.TrimRight(cfg.HTTP.AppURL, "/"),
 		Media: &handlers.Media{Store: mediaStore, Log: log},
 		RT:    rt, Tenants: syncer, ERP: erp.NewClient(cfg.Services.ERPURL, cfg.Auth.APIKey, log)}
+	// Year in Review: the dashboard's Insights over the recap's twelve months.
+	h.Recap = yearrecap.NewService(reportSvc, settingsSvc.TimezoneAndCurrency, log)
 
 	var limiter *ratelimit.Limiter
 	if rdb != nil {

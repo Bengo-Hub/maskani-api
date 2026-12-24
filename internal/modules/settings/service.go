@@ -310,6 +310,19 @@ func (s *Service) Get(ctx context.Context, tenantID uuid.UUID) (*ent.TenantSetti
 	return s.client.TenantSetting.Query().Where(tenantsetting.TenantID(tenantID)).Only(ctx)
 }
 
+// TimezoneAndCurrency is the tenant's timezone and billing currency, empty when the tenant has
+// no settings row yet (the caller keeps its defaults).
+func (s *Service) TimezoneAndCurrency(ctx context.Context, tenantID uuid.UUID) (string, string, error) {
+	ts, err := s.Get(ctx, tenantID)
+	if ent.IsNotFound(err) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return ts.Timezone, ts.Currency, nil
+}
+
 // UpdateInput carries editable settings.
 type UpdateInput struct {
 	TenantType         *string  `json:"tenant_type"`

@@ -34,6 +34,7 @@ import (
 	"github.com/bengobox/maskani-api/internal/modules/tenant"
 	"github.com/bengobox/maskani-api/internal/modules/utilities"
 	"github.com/bengobox/maskani-api/internal/modules/works"
+	"github.com/bengobox/maskani-api/internal/modules/yearrecap"
 	"github.com/bengobox/maskani-api/internal/platform/realtime"
 )
 
@@ -68,6 +69,8 @@ type H struct {
 	Tenants *tenant.Syncer
 	// ERP is the erp-api client, used only behind requireERP (the tenant's plan includes ERP).
 	ERP *erp.Client
+	// Recap is the Year in Review over the dashboard's Insights (nil leaves its routes off).
+	Recap *yearrecap.Service
 }
 
 func access(r *http.Request) *mw.Access { return mw.FromContext(r.Context()) }
