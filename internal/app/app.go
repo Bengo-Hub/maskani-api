@@ -301,7 +301,7 @@ func New(ctx context.Context) (*App, error) {
 		Media: &handlers.Media{Store: mediaStore, Log: log},
 		RT:    rt, Tenants: syncer, ERP: erp.NewClient(cfg.Services.ERPURL, cfg.Auth.APIKey, log)}
 	// Year in Review: the dashboard's Insights over the recap's twelve months.
-	h.Recap = yearrecap.NewService(reportSvc, settingsSvc.TimezoneAndCurrency, log)
+	h.Recap = yearrecap.NewService(reportSvc, settingsSvc.RecapSettings, log)
 
 	var limiter *ratelimit.Limiter
 	if rdb != nil {

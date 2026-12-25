@@ -9,7 +9,6 @@ package yearrecap
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -30,8 +29,9 @@ type Insights interface {
 	Invalidate(tenantID uuid.UUID)
 }
 
-// TenantSettings gives the tenant's timezone and currency (settings.Service.Get).
-type TenantSettings func(ctx context.Context, tenantID uuid.UUID) (timezone, currency string, err error)
+// TenantSettings gives the tenant's timezone, currency and recap override
+// (settings.Service.RecapSettings).
+type TenantSettings func(ctx context.Context, tenantID uuid.UUID) (timezone, currency string, override map[string]any, err error)
 
 // Service computes the recaps.
 type Service struct {
@@ -49,7 +49,8 @@ func NewService(insights Insights, tenant TenantSettings, log *zap.Logger) *Serv
 	return &Service{insights: insights, tenant: tenant, log: log.Named("yearrecap"), now: time.Now}
 }
 
-// Settings are the built-in defaults with RECAP_DEFAULTS laid over, in the tenant's timezone.
+// Settings are the built-in defaults with RECAP_DEFAULTS laid over, then the tenant's timezone,
+// then the tenant's own override (settings metadata "year_recap", which may set its own timezone).
 // It also returns the tenant's currency. A bad layer is logged and skipped, never fatal.
 func (s *Service) Settings(ctx context.Context, tenantID uuid.UUID) (recap.Settings, string) {
 	st, err := recap.PlatformDefaults()
@@ -60,7 +61,7 @@ func (s *Service) Settings(ctx context.Context, tenantID uuid.UUID) (recap.Setti
 	if s.tenant == nil {
 		return st, currency
 	}
-	tz, cur, err := s.tenant(ctx, tenantID)
+	tz, cur, override, err := s.tenant(ctx, tenantID)
 	if err != nil {
 		s.log.Warn("tenant settings not read, using the defaults", zap.String("tenant_id", tenantID.String()), zap.Error(err))
 		return st, currency
@@ -68,13 +69,23 @@ func (s *Service) Settings(ctx context.Context, tenantID uuid.UUID) (recap.Setti
 	if cur != "" {
 		currency = cur
 	}
+	layers := []struct {
+		name string
+		m    map[string]any
+	}{{"timezone", nil}, {"tenant", override}}
 	if tz != "" {
-		raw, _ := json.Marshal(map[string]string{"timezone": tz})
-		if next, err := st.Apply(raw); err == nil {
-			st = next
-		} else {
-			s.log.Warn("tenant timezone ignored", zap.String("tenant_id", tenantID.String()), zap.Error(err))
+		layers[0].m = map[string]any{"timezone": tz}
+	}
+	for _, l := range layers {
+		if len(l.m) == 0 {
+			continue
 		}
+		next, err := st.ApplyMap(l.m)
+		if err != nil {
+			s.log.Warn("recap override ignored", zap.String("layer", l.name), zap.String("tenant_id", tenantID.String()), zap.Error(err))
+			continue
+		}
+		st = next
 	}
 	return st, currency
 }

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Bengo-Hub/httpware/recap"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
@@ -310,17 +311,23 @@ func (s *Service) Get(ctx context.Context, tenantID uuid.UUID) (*ent.TenantSetti
 	return s.client.TenantSetting.Query().Where(tenantsetting.TenantID(tenantID)).Only(ctx)
 }
 
-// TimezoneAndCurrency is the tenant's timezone and billing currency, empty when the tenant has
-// no settings row yet (the caller keeps its defaults).
-func (s *Service) TimezoneAndCurrency(ctx context.Context, tenantID uuid.UUID) (string, string, error) {
+// RecapKey is the settings metadata key holding a tenant's Year in Review override (the keys of
+// httpware recap.Settings it customises, only those).
+const RecapKey = "year_recap"
+
+// RecapSettings is what the Year in Review reads from the tenant's settings: timezone, billing
+// currency and the tenant's recap override (metadata["year_recap"]). All empty when the tenant has
+// no settings row yet, so the caller keeps its defaults.
+func (s *Service) RecapSettings(ctx context.Context, tenantID uuid.UUID) (timezone, currency string, override map[string]any, err error) {
 	ts, err := s.Get(ctx, tenantID)
 	if ent.IsNotFound(err) {
-		return "", "", nil
+		return "", "", nil, nil
 	}
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
-	return ts.Timezone, ts.Currency, nil
+	override, _ = ts.Metadata[RecapKey].(map[string]any)
+	return ts.Timezone, ts.Currency, override, nil
 }
 
 // UpdateInput carries editable settings.
@@ -341,6 +348,9 @@ type UpdateInput struct {
 	PortalSupportEmail *string  `json:"portal_support_email"`
 	// WalkInPolicy is kept in metadata: guard_decides (default) or ask_host.
 	WalkInPolicy *string `json:"walk_in_policy"`
+	// YearRecap is the tenant's Year in Review override, kept in metadata (RecapKey): only the
+	// httpware recap.Settings keys it customises; an empty object goes back to the defaults.
+	YearRecap *map[string]any `json:"year_recap"`
 	// ArrearsSteps replaces the collections ladder; an empty list goes back to the default.
 	ArrearsSteps *[]ArrearsStep `json:"arrears_steps"`
 	// LateCharge is kept in metadata ("late_charge"); off by default.
@@ -441,6 +451,12 @@ func (s *Service) Update(ctx context.Context, tenantID uuid.UUID, in UpdateInput
 			return nil, httpx.Invalid("walk-in policy must be guard_decides or ask_host")
 		}
 		setMeta("walk_in_policy", *in.WalkInPolicy)
+	}
+	if in.YearRecap != nil {
+		if _, err := recap.Defaults().ApplyMap(*in.YearRecap); err != nil {
+			return nil, httpx.Invalid("year in review settings: " + err.Error())
+		}
+		setMeta(RecapKey, *in.YearRecap)
 	}
 	if in.LateCharge != nil {
 		if err := validateLateCharge(*in.LateCharge); err != nil {

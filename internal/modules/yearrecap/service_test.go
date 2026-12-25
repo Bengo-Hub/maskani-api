@@ -51,7 +51,9 @@ func TestBusinessRecap(t *testing.T) {
 			OccupancyPct:   &occ,
 		},
 	}}
-	tenant := func(context.Context, uuid.UUID) (string, string, error) { return "Africa/Nairobi", "KES", nil }
+	tenant := func(context.Context, uuid.UUID) (string, string, map[string]any, error) {
+		return "Africa/Nairobi", "KES", map[string]any{"label": "Estate year"}, nil
+	}
 	svc := NewService(ins, tenant, nil)
 	svc.now = func() time.Time { return time.Date(2026, time.February, 1, 9, 0, 0, 0, nairobi) }
 	tenantID := uuid.New()
@@ -63,8 +65,8 @@ func TestBusinessRecap(t *testing.T) {
 	if ins.got.From != "2025-01" || ins.got.To != "2025-12" {
 		t.Fatalf("asked Insights for %s to %s", ins.got.From, ins.got.To)
 	}
-	if !r.Final || r.Timezone != "Africa/Nairobi" {
-		t.Fatalf("final %v timezone %s", r.Final, r.Timezone)
+	if !r.Final || r.Timezone != "Africa/Nairobi" || r.Label != "Estate year" {
+		t.Fatalf("final %v timezone %s label %q (the tenant override sets the label)", r.Final, r.Timezone, r.Label)
 	}
 	c := map[string]recap.Card{}
 	for _, card := range r.Cards {

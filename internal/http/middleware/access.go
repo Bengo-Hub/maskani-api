@@ -119,7 +119,9 @@ func ResolveAccess(client *ent.Client, rbacSvc *rbac.Service, log *zap.Logger) f
 				Email:      claims.Email,
 				IsService:  claims.IsService,
 				Claims:     claims,
-				Bypass:     claims.IsService || claims.IsPlatformOwner || claims.IsSuperuser(),
+				// A tenant's own App key is a service caller too, but it holds only the RBAC its
+				// tenant granted it; only a trusted platform service skips the checks.
+				Bypass: claims.TrustedService() || claims.IsPlatformOwner || claims.IsSuperuser(),
 			}
 			gctx := tenantguard.With(ctx, tenantID)
 
